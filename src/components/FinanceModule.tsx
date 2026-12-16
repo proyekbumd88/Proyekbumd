@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useState} from "react";
+import {BookOpen} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
 type Page="Jurnal Umum"|"Daftar Akun"|"Laporan Keuangan";
@@ -32,6 +33,7 @@ export default function FinanceModule({page,role}:{page:Page;role:string}){
  const totals=useMemo(()=>{let debit=0,credit=0;for(const v of balances.values()){debit+=v.debit;credit+=v.credit}return{debit,credit}},[balances]);
  const posted=entries.filter(e=>e.status==="POSTED");
  return <section className="data-module">
+  <div className="notice"><BookOpen size={18}/><div><b>Standar pencatatan: SAK Entitas Privat (SAK EP)</b><p>SAK EP ditetapkan sebagai dasar desain dan pencatatan akuntansi aplikasi. Pajak mengikuti ketentuan perpajakan Indonesia secara terpisah.</p></div></div>
   <div className="data-toolbar"><div><b>{page==="Jurnal Umum"?"Buku jurnal":page==="Daftar Akun"?"Bagan akun (COA)":"Ringkasan laporan akuntansi"}</b><small>{page==="Jurnal Umum"?entries.length+" jurnal ditemukan":page==="Daftar Akun"?accounts.length+" akun terdaftar":posted.length+" jurnal terposting"}</small></div><div><button className="secondary" onClick={()=>void load()}>Muat ulang</button></div></div>
   {error&&<div className="data-error">Gagal memuat data: {error}</div>}
   {loading?<div className="table-empty">Memuat data akuntansi...</div>:<>
