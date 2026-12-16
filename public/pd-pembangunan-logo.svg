@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 190" role="img" aria-labelledby="title desc">
+<title id="title">PD Pembangunan Kota Cirebon</title><desc id="desc">Logo PPD berwarna biru tua dengan nama Perusahaan Daerah Pembangunan Kota Cirebon.</desc>
+<rect width="520" height="190" fill="#fff"/>
+<g fill="#30358b" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-style="italic" letter-spacing="-22">
+<text x="4" y="116" font-size="148" textLength="510" lengthAdjust="spacingAndGlyphs">PPD</text>
+</g>
+<path d="M5 126 H515" stroke="#30358b" stroke-width="3"/>
+<g fill="#111" font-family="Arial, sans-serif" font-weight="800" text-anchor="middle" letter-spacing="1.4">
+<text x="260" y="158" font-size="18">PERUSAHAAN DAERAH PEMBANGUNAN</text>
+<text x="260" y="181" font-size="18">KOTA CIREBON</text>
+</g>
+</svg>
