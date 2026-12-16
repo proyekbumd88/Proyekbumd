@@ -30,7 +30,7 @@ export default function InvoiceModule({role}:{role:string}){
  setBusy(false);if(error){setError(error.message);return}
  setMessage("Draft tagihan berhasil disimpan. Belum diterbitkan dan belum membentuk jurnal.");setOpen(false);await load()}
  const money=(n:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(n);
- const contractLabel=(id:string)=>{const c=contracts.find(x=>x.id===id);if(!c)return id.slice(0,8);const t=tenants.find(x=>x.id===c.tenant_id);return c.contract_number+" — "+(t?.tenant_name??"Penyewa")};
+ const contractLabel=(id:string)=>{const c=contracts.find(x=>x.id===id);if(!c)return id.slice(0,8);return c.contract_number+" — "+c.tenant_name};
  return <section className="data-module"><div className="data-toolbar"><div><b>Daftar tagihan sewa</b><small>{rows.length} tagihan tercatat</small></div><div><button className="secondary" onClick={()=>void load()}>Muat ulang</button>{(role==="SUPER_ADMIN"||role==="KEUANGAN"||role==="FINANCE"||role==="ACCOUNTING")&&<button className="primary compact" onClick={newInvoice}>＋ Buat tagihan</button>}</div></div>
  {error&&<div className="data-error">{error}</div>}{message&&<div className="data-success">{message}</div>}
  {open&&<form className="data-form" onSubmit={save}><b>Buat draft tagihan</b><div className="form-grid">
