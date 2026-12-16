@@ -7,6 +7,7 @@ import DataModule from "./components/DataModule";
 import ContractModule from "./components/ContractModule";
 import InvoiceModule from "./components/InvoiceModule";
 import ApprovalModule from "./components/ApprovalModule";
+import FinanceModule from "./components/FinanceModule";
 type Page="Dashboard"|"Register Tanah"|"Penyewa"|"Kontrak Sewa"|"Tagihan"|"Penerimaan"|"Jurnal Umum"|"Daftar Akun"|"Laporan Keuangan"|"Persetujuan"|"Pengaturan";
 const groups:{name:string;items:{label:Page;icon:typeof LayoutDashboard}[]}[]=[
 {name:"RINGKASAN",items:[{label:"Dashboard",icon:LayoutDashboard}]},
