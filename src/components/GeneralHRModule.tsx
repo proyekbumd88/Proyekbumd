@@ -1,4 +1,4 @@
-import {Archive,CalendarDays,ClipboardList,FileText,Package,Users,Wallet,BriefcaseBusiness,Clock3,ShieldCheck} from "lucide-react";
+import {Archive,CalendarDays,ClipboardList,FileText,Users,Wallet,BriefcaseBusiness,Clock3,ShieldCheck} from "lucide-react";
 const items=[
  {title:"Data Pegawai",detail:"Identitas, nomor pegawai, jabatan, status, dan dokumen personalia.",icon:Users},
  {title:"Struktur Organisasi & Jabatan",detail:"Bagan organisasi, unit kerja, atasan, dan uraian jabatan.",icon:BriefcaseBusiness},
