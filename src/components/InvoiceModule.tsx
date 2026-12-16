@@ -1,27 +1,25 @@
 import {useEffect,useState} from "react";
 import type {FormEvent} from "react";
 import {supabase} from "../lib/supabase";
-type Contract={id:string;contract_number:string;tenant_id:string;start_date:string;end_date:string;rental_amount:number;billing_frequency:string;contract_status:string};
-type Tenant={id:string;tenant_code:string;tenant_name:string};
+type Contract={id:string;contract_number:string;tenant_id:string;tenant_name:string;start_date:string;end_date:string;rental_amount:number;billing_frequency:string;contract_status:string};
 type Invoice={id:string;invoice_number:string;contract_id:string;invoice_date:string;due_date:string;subtotal:number;tax_amount:number;total_amount:number;invoice_status:string};
 export default function InvoiceModule({role}:{role:string}){
- const [rows,setRows]=useState<Invoice[]>([]),[contracts,setContracts]=useState<Contract[]>([]),[tenants,setTenants]=useState<Tenant[]>([]);
+ const [rows,setRows]=useState<Invoice[]>([]),[contracts,setContracts]=useState<Contract[]>([]);
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[message,setMessage]=useState(""),[open,setOpen]=useState(false),[busy,setBusy]=useState(false);
  const [form,setForm]=useState({contract_id:"",invoice_number:"",invoice_date:new Date().toISOString().slice(0,10),due_date:"",subtotal:"",tax_amount:"0"});
  async function load(){if(!supabase)return;setLoading(true);setError("");
- const [a,b,c]=await Promise.all([
+ const [a,b]=await Promise.all([
  supabase.schema("leasing").from("lease_invoices").select("id,invoice_number,contract_id,invoice_date,due_date,subtotal,tax_amount,total_amount,invoice_status").order("created_at",{ascending:false}),
- supabase.schema("leasing").from("lease_contracts").select("id,contract_number,tenant_id,start_date,end_date,rental_amount,billing_frequency,contract_status").eq("contract_status","ACTIVE").order("start_date"),
- supabase.schema("leasing").from("tenants").select("id,tenant_code,tenant_name")
+ supabase.from("finance_billable_contracts").select("id,contract_number,tenant_id,tenant_name,start_date,end_date,rental_amount,billing_frequency,contract_status").order("start_date")
  ]);
  if(a.error)setError(a.error.message);else setRows(a.data??[]);
  if(b.error)setError(v=>v||b.error!.message);else setContracts(b.data??[]);
- if(c.error)setError(v=>v||c.error!.message);else setTenants(c.data??[]);
+ 
  setLoading(false)}
  useEffect(()=>{void load()},[]);
  function chooseContract(id:string){const c=contracts.find(x=>x.id===id);setForm(v=>({...v,contract_id:id,subtotal:c?String(c.rental_amount):""}))}
  function newInvoice(){setError("");setMessage("");setForm({contract_id:"",invoice_number:"",invoice_date:new Date().toISOString().slice(0,10),due_date:"",subtotal:"",tax_amount:"0"});setOpen(true)}
- async function save(e:FormEvent){e.preventDefault();if(!supabase||role!=="SUPER_ADMIN")return;
+ async function save(e:FormEvent){e.preventDefault();if(!supabase||!(role==="SUPER_ADMIN"||role==="KEUANGAN"||role==="FINANCE"||role==="ACCOUNTING"))return;
  const contract=contracts.find(x=>x.id===form.contract_id);
  if(!contract){setError("Pilih kontrak yang sudah berstatus ACTIVE.");return}
  if(form.due_date<form.invoice_date){setError("Tanggal jatuh tempo tidak boleh sebelum tanggal tagihan.");return}
@@ -33,10 +31,10 @@ export default function InvoiceModule({role}:{role:string}){
  setMessage("Draft tagihan berhasil disimpan. Belum diterbitkan dan belum membentuk jurnal.");setOpen(false);await load()}
  const money=(n:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(n);
  const contractLabel=(id:string)=>{const c=contracts.find(x=>x.id===id);if(!c)return id.slice(0,8);const t=tenants.find(x=>x.id===c.tenant_id);return c.contract_number+" — "+(t?.tenant_name??"Penyewa")};
- return <section className="data-module"><div className="data-toolbar"><div><b>Daftar tagihan sewa</b><small>{rows.length} tagihan tercatat</small></div><div><button className="secondary" onClick={()=>void load()}>Muat ulang</button>{role==="SUPER_ADMIN"&&<button className="primary compact" onClick={newInvoice}>＋ Buat tagihan</button>}</div></div>
+ return <section className="data-module"><div className="data-toolbar"><div><b>Daftar tagihan sewa</b><small>{rows.length} tagihan tercatat</small></div><div><button className="secondary" onClick={()=>void load()}>Muat ulang</button>{(role==="SUPER_ADMIN"||role==="KEUANGAN"||role==="FINANCE"||role==="ACCOUNTING")&&<button className="primary compact" onClick={newInvoice}>＋ Buat tagihan</button>}</div></div>
  {error&&<div className="data-error">{error}</div>}{message&&<div className="data-success">{message}</div>}
  {open&&<form className="data-form" onSubmit={save}><b>Buat draft tagihan</b><div className="form-grid">
- <label>Kontrak aktif *<select required value={form.contract_id} onChange={e=>chooseContract(e.target.value)}><option value="">Pilih kontrak aktif</option>{contracts.map(c=><option key={c.id} value={c.id}>{c.contract_number} — {tenants.find(t=>t.id===c.tenant_id)?.tenant_name??"Penyewa"} ({c.billing_frequency})</option>)}</select></label>
+ <label>Kontrak aktif *<select required value={form.contract_id} onChange={e=>chooseContract(e.target.value)}><option value="">Pilih kontrak aktif</option>{contracts.map(c=><option key={c.id} value={c.id}>{c.contract_number} — {c.tenant_name} ({c.billing_frequency})</option>)}</select></label>
  <label>Nomor tagihan *<input required value={form.invoice_number} onChange={e=>setForm({...form,invoice_number:e.target.value})} placeholder="INV/2026/0001"/></label>
  <label>Tanggal tagihan *<input required type="date" value={form.invoice_date} onChange={e=>setForm({...form,invoice_date:e.target.value})}/></label>
  <label>Jatuh tempo *<input required type="date" min={form.invoice_date} value={form.due_date} onChange={e=>setForm({...form,due_date:e.target.value})}/></label>
