@@ -15,7 +15,7 @@ export default function ApprovalModule({role}:{role:string}){
  setLoading(false)}
  useEffect(()=>{void load()},[]);
  async function approveSelf(e:FormEvent){e.preventDefault();if(!supabase||!selected||role!=="SUPER_ADMIN")return;setBusy(true);setError("");setMessage("");
- const {data,error}=await supabase.schema("approvals").rpc("approve_contract_self_exception",{p_request_id:selected.id,p_signed_on:signedOn,p_reason:reason});
+ const {error}=await supabase.schema("approvals").rpc("approve_contract_self_exception",{p_request_id:selected.id,p_signed_on:signedOn,p_reason:reason});
  setBusy(false);if(error){setError(error.message);return}
  setMessage("Kontrak disetujui melalui pengecualian self-approval. Keputusan dan alasan telah dicatat dalam audit.");setSelected(null);setReason("");await load();}
 
