@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
 import type {FormEvent} from "react";
 import {AlertCircle,Plus,RefreshCw,Pencil,Save} from "lucide-react";
-import {supabase} from "./lib/supabase";
+import {supabase} from "../lib/supabase";
 type Page="Register Tanah"|"Penyewa";
 type Field={key:string;label:string;required?:boolean;kind?:"legal"|"accounting"|"number"};
 export default function DataModule({page,role}:{page:Page;role:string}){
