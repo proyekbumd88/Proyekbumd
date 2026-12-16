@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
 import type {FormEvent} from "react";
 import type {Session} from "@supabase/supabase-js";
-import {Activity,ArrowDownLeft,ArrowUpRight,Banknote,Bell,BookOpen,Building2,CalendarDays,ChevronDown,ClipboardCheck,FileText,LayoutDashboard,LogOut,Menu,Search,Settings,ShieldCheck,Users,Wallet,X,MapPinned,Landmark} from "lucide-react";
+import {Activity,Banknote,Bell,BookOpen,Building2,CalendarDays,ChevronDown,ClipboardCheck,FileText,LayoutDashboard,LogOut,Menu,Search,Settings,ShieldCheck,Users,Wallet,X,MapPinned,Landmark} from "lucide-react";
 import {isSupabaseConfigured,supabase} from "./lib/supabase";
 type Page="Dashboard"|"Register Tanah"|"Penyewa"|"Kontrak Sewa"|"Tagihan"|"Penerimaan"|"Jurnal Umum"|"Daftar Akun"|"Laporan Keuangan"|"Persetujuan"|"Pengaturan";
 const groups:{name:string;items:{label:Page;icon:typeof LayoutDashboard}[]}[]=[
