@@ -1,4 +1,4 @@
-import {useEffect,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import {Calculator,RefreshCw,ShieldCheck} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
@@ -13,7 +13,26 @@ export default function TaxModule({role}:{role:string}){
  const [records,setRecords]=useState<TaxRecord[]>([]);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
+ const [selectedRule,setSelectedRule]=useState("");
+ const [taxDate,setTaxDate]=useState(new Date().toISOString().slice(0,10));
+ const [counterparty,setCounterparty]=useState("");
+ const [taxBase,setTaxBase]=useState("");
+ const [taxNotes,setTaxNotes]=useState("");
+ const [saving,setSaving]=useState(false);
+ const [notice,setNotice]=useState("");
  const canManage=["KEUANGAN"].includes(role);
+ const activeRules=useMemo(()=>rules.filter(r=>r.is_active),[rules]);
+ const chosenRule=activeRules.find(r=>r.id===selectedRule)??activeRules[0];
+ const calculatedTax=chosenRule?.calculation_method==="PERCENT_OF_GROSS"&&chosenRule.rate!==null&&taxBase!==""?Math.round(Number(taxBase)*Number(chosenRule.rate)/100):null;
+ async function saveTaxRecord(){
+  if(!supabase||!canManage||!chosenRule)return;
+  const base=Number(taxBase);
+  if(!Number.isFinite(base)||base<=0||!taxDate||calculatedTax===null){setError("Isi tanggal dan DPP lebih dari nol. Metode aturan belum didukung untuk kalkulasi otomatis.");return;}
+  setSaving(true);setError("");setNotice("");
+  const {error}=await supabase.schema("tax").from("tax_records").insert({tax_code:chosenRule.tax_code,source_module:"MANUAL",transaction_date:taxDate,tax_period:taxDate.slice(0,7),counterparty_name:counterparty.trim()||null,tax_base:base,applied_rate:chosenRule.rate,tax_amount:calculatedTax,collection_method:chosenRule.collection_method,tax_status:"DRAFT",notes:taxNotes.trim()||"Kalkulasi awal; wajib diverifikasi sebelum penyetoran/pelaporan."});
+  if(error)setError(error.message);else{setNotice("Kalkulasi pajak tersimpan sebagai DRAFT; belum dianggap disetor atau dilaporkan.");setTaxBase("");setCounterparty("");setTaxNotes("");await load();}
+  setSaving(false);
+ }
  async function load(){
   if(!supabase)return;
   setLoading(true);setError("");
@@ -44,7 +63,21 @@ export default function TaxModule({role}:{role:string}){
     {rules.length===0?<div className="table-empty">Belum ada aturan pajak.</div>:<div className="table-scroll"><table className="data-table"><thead><tr><th>Kode</th><th>Jenis pajak</th><th>Tarif</th><th>Metode</th><th>Berlaku sejak</th><th>Dasar hukum</th><th>Status</th></tr></thead><tbody>{rules.map(r=><tr key={r.id}><td>{r.tax_code}</td><td>{r.tax_name}</td><td>{pct(r.rate)}</td><td>{r.collection_method}</td><td>{date(r.effective_from)}</td><td>{r.legal_basis}</td><td>{r.is_active?"Aktif":"Nonaktif"}</td></tr>)}</tbody></table></div>}
    </section>
    <section className="panel">
-    <h2>Catatan pajak transaksi</h2>
+    <section className="panel">
+    <h2>Kalkulator dan pencatatan pajak</h2>
+    <p>Pilih aturan aktif, masukkan DPP, lalu simpan hasil kalkulasi sebagai catatan DRAFT.</p>
+    {activeRules.length===0?<div className="table-empty">Belum ada aturan pajak aktif.</div>:<div className="form-grid">
+     <label>Aturan pajak<select value={selectedRule||chosenRule?.id||""} onChange={e=>setSelectedRule(e.target.value)}>{activeRules.map(r=><option key={r.id} value={r.id}>{r.tax_code} — {r.tax_name}</option>)}</select></label>
+     <label>Tanggal transaksi<input type="date" value={taxDate} onChange={e=>setTaxDate(e.target.value)}/></label>
+     <label>Pihak terkait<input value={counterparty} onChange={e=>setCounterparty(e.target.value)} placeholder="Nama penyewa/vendor"/></label>
+     <label>DPP (Rp)<input type="number" min="1" step="1" value={taxBase} onChange={e=>setTaxBase(e.target.value)} placeholder="Masukkan DPP"/></label>
+     <label>Catatan<input value={taxNotes} onChange={e=>setTaxNotes(e.target.value)} placeholder="Referensi kontrak/transaksi"/></label>
+     <div className="stat"><div>Estimasi pajak</div><strong>{calculatedTax===null?"—":money(calculatedTax)}</strong><small>{chosenRule?chosenRule.tax_name+" · "+pct(chosenRule.rate):"Pilih aturan"}</small></div>
+     <div><button className="primary" disabled={saving||calculatedTax===null} onClick={()=>void saveTaxRecord()}>{saving?"Menyimpan...":"Simpan sebagai DRAFT"}</button></div>
+    </div>}
+    {notice&&<div className="notice">{notice}</div>}
+   </section>
+   <h2>Catatan pajak transaksi</h2>
     <p>Catatan transaksi yang ditautkan ke sumber transaksi dan jurnal.</p>
     {records.length===0?<div className="table-empty">Belum ada catatan pajak. Belum ada transaksi pajak yang dibuat atau diimpor.</div>:<div className="table-scroll"><table className="data-table"><thead><tr><th>Tanggal</th><th>Periode</th><th>Kode pajak</th><th>Pihak terkait</th><th>DPP</th><th>Tarif</th><th>Nilai pajak</th><th>Status</th><th>No. dokumen</th></tr></thead><tbody>{records.map(r=><tr key={r.id}><td>{date(r.transaction_date)}</td><td>{r.tax_period}</td><td>{r.tax_code}</td><td>{r.counterparty_name??"—"}</td><td>{money(Number(r.tax_base))}</td><td>{pct(r.applied_rate)}</td><td>{money(Number(r.tax_amount))}</td><td>{r.tax_status}</td><td>{r.tax_document_number??"—"}</td></tr>)}</tbody></table></div>}
    </section>
