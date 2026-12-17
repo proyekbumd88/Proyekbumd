@@ -13,7 +13,7 @@ export default function TaxModule({role}:{role:string}){
  const [records,setRecords]=useState<TaxRecord[]>([]);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
- const canManage=["KEUANGAN","FINANCE","ACCOUNTING"].includes(role);
+ const canManage=["KEUANGAN"].includes(role);
  async function load(){
   if(!supabase)return;
   setLoading(true);setError("");
