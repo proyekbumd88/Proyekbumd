@@ -1,4 +1,5 @@
 import {useEffect,useState} from "react";
+import type {FormEvent} from "react";
 import {RefreshCw,Users,ShieldCheck,Eye,KeyRound,UserPlus} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
@@ -29,7 +30,7 @@ export default function StaffSettings({role}:{role:string}){
   else{setSuccess("Role berhasil diperbarui. Pengguna perlu masuk ulang agar token akses diperbarui.");await load();}
   setSaving("");
  }
- async function inviteStaff(e:React.FormEvent){
+ async function inviteStaff(e:FormEvent){
   e.preventDefault();if(!supabase||!isAdmin)return;
   setInviting(true);setError("");setSuccess("");
   const {data,error}=await supabase.functions.invoke("admin-invite-staff",{body:{email,full_name:fullName,employee_number:employeeNumber,role_code:newRole}});
