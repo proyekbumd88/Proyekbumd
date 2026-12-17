@@ -19,7 +19,7 @@ export default function InvoiceModule({role}:{role:string}){
  useEffect(()=>{void load()},[]);
  function chooseContract(id:string){const c=contracts.find(x=>x.id===id);setForm(v=>({...v,contract_id:id,subtotal:c?String(c.rental_amount):""}))}
  function newInvoice(){setError("");setMessage("");setForm({contract_id:"",invoice_number:"",invoice_date:new Date().toISOString().slice(0,10),due_date:"",subtotal:"",tax_amount:"0"});setOpen(true)}
- async function save(e:FormEvent){e.preventDefault();if(!supabase||!(role==="SUPER_ADMIN"||role==="KEUANGAN"||role==="FINANCE"||role==="ACCOUNTING"))return;
+ async function save(e:FormEvent){e.preventDefault();if(!supabase||!(role==="SUPER_ADMIN"||role==="KEUANGAN"))return;
  const contract=contracts.find(x=>x.id===form.contract_id);
  if(!contract){setError("Pilih kontrak yang sudah berstatus ACTIVE.");return}
  if(form.due_date<form.invoice_date){setError("Tanggal jatuh tempo tidak boleh sebelum tanggal tagihan.");return}
@@ -31,7 +31,7 @@ export default function InvoiceModule({role}:{role:string}){
  setMessage("Draft tagihan berhasil disimpan. Belum diterbitkan dan belum membentuk jurnal.");setOpen(false);await load()}
  const money=(n:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(n);
  const contractLabel=(id:string)=>{const c=contracts.find(x=>x.id===id);if(!c)return id.slice(0,8);return c.contract_number+" — "+c.tenant_name};
- return <section className="data-module"><div className="data-toolbar"><div><b>Daftar tagihan sewa</b><small>{rows.length} tagihan tercatat</small></div><div><button className="secondary" onClick={()=>void load()}>Muat ulang</button>{(role==="SUPER_ADMIN"||role==="KEUANGAN"||role==="FINANCE"||role==="ACCOUNTING")&&<button className="primary compact" onClick={newInvoice}>＋ Buat tagihan</button>}</div></div>
+ return <section className="data-module"><div className="data-toolbar"><div><b>Daftar tagihan sewa</b><small>{rows.length} tagihan tercatat</small></div><div><button className="secondary" onClick={()=>void load()}>Muat ulang</button>{(role==="SUPER_ADMIN"||role==="KEUANGAN")&&<button className="primary compact" onClick={newInvoice}>＋ Buat tagihan</button>}</div></div>
  {error&&<div className="data-error">{error}</div>}{message&&<div className="data-success">{message}</div>}
  {open&&<form className="data-form" onSubmit={save}><b>Buat draft tagihan</b><div className="form-grid">
  <label>Kontrak aktif *<select required value={form.contract_id} onChange={e=>chooseContract(e.target.value)}><option value="">Pilih kontrak aktif</option>{contracts.map(c=><option key={c.id} value={c.id}>{c.contract_number} — {c.tenant_name} ({c.billing_frequency})</option>)}</select></label>
