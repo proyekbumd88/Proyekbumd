@@ -1,17 +1,21 @@
 import {useEffect,useMemo,useState} from "react";
-import {BookOpen} from "lucide-react";
+import {BookOpen,Plus,Trash2,RefreshCw} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
 type Page="Jurnal Umum"|"Daftar Akun"|"Laporan Keuangan";
 type Account={id:string;account_code:string;account_name:string;account_type:string;normal_balance:string;is_postable:boolean;is_active:boolean};
 type Period={id:string;period_year:number;period_month:number;starts_on:string;ends_on:string;status:string};
 type Entry={id:string;journal_number:string;transaction_date:string;description:string;status:string;period_id:string};
-type Line={journal_entry_id:string;account_id:string;debit:number|string;credit:number|string};
+type Line={account_id:string;description:string;debit:string;credit:string};
 const money=(n:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(n);
 const month=(n:number)=>new Intl.DateTimeFormat("id-ID",{month:"long"}).format(new Date(2026,n-1,1));
+const blankLine=():Line=>({account_id:"",description:"",debit:"",credit:""});
 export default function FinanceModule({page,role}:{page:Page;role:string}){
- const [accounts,setAccounts]=useState<Account[]>([]),[periods,setPeriods]=useState<Period[]>([]),[entries,setEntries]=useState<Entry[]>([]),[lines,setLines]=useState<Line[]>([]);
- const [loading,setLoading]=useState(true),[error,setError]=useState("");
+ const [accounts,setAccounts]=useState<Account[]>([]),[periods,setPeriods]=useState<Period[]>([]),[entries,setEntries]=useState<Entry[]>([]),[lines,setLines]=useState<{journal_entry_id:string;account_id:string;debit:number|string;credit:number|string}[]>([]);
+ const [loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [showForm,setShowForm]=useState(false),[saving,setSaving]=useState(false);
+ const [transactionDate,setTransactionDate]=useState(new Date().toISOString().slice(0,10));
+ const [periodId,setPeriodId]=useState(""),[description,setDescription]=useState(""),[draftLines,setDraftLines]=useState<Line[]>([blankLine(),blankLine()]);
  const canManage=role==="KEUANGAN";
  async function load(){
   if(!supabase)return;setLoading(true);setError("");
@@ -22,7 +26,7 @@ export default function FinanceModule({page,role}:{page:Page;role:string}){
    supabase.schema("accounting").from("journal_lines").select("journal_entry_id,account_id,debit,credit").limit(5000)
   ]);
   if(a.error)setError(a.error.message);else setAccounts(a.data??[]);
-  if(p.error)setError(v=>v||p.error!.message);else setPeriods(p.data??[]);
+  if(p.error)setError(v=>v||p.error!.message);else {setPeriods(p.data??[]);if(!periodId){const open=(p.data??[]).find(x=>x.status==="OPEN");if(open)setPeriodId(open.id);}}
   if(j.error)setError(v=>v||j.error!.message);else setEntries(j.data??[]);
   if(l.error)setError(v=>v||l.error!.message);else setLines(l.data??[]);
   setLoading(false);
@@ -32,15 +36,36 @@ export default function FinanceModule({page,role}:{page:Page;role:string}){
  const balances=useMemo(()=>{const map=new Map<string,{debit:number;credit:number}>();for(const line of lines){if(!postedIds.has(line.journal_entry_id))continue;const v=map.get(line.account_id)??{debit:0,credit:0};v.debit+=Number(line.debit);v.credit+=Number(line.credit);map.set(line.account_id,v)}return map},[lines,postedIds]);
  const totals=useMemo(()=>{let debit=0,credit=0;for(const v of balances.values()){debit+=v.debit;credit+=v.credit}return{debit,credit}},[balances]);
  const posted=entries.filter(e=>e.status==="POSTED");
+ const draftDebit=draftLines.reduce((s,l)=>s+(Number(l.debit)||0),0),draftCredit=draftLines.reduce((s,l)=>s+(Number(l.credit)||0),0);
+ function updateLine(i:number,key:keyof Line,value:string){setDraftLines(old=>old.map((l,n)=>n===i?{...l,[key]:value}:l));}
+ async function saveDraft(e:React.FormEvent){
+  e.preventDefault();if(!supabase||!canManage)return;
+  setSaving(true);setError("");setNotice("");
+  const payload=draftLines.map(l=>({account_id:l.account_id,description:l.description,debit:Number(l.debit)||0,credit:Number(l.credit)||0}));
+  const {data,error}=await supabase.rpc("bumd_create_draft_journal",{p_transaction_date:transactionDate,p_period_id:periodId,p_description:description,p_lines:payload});
+  if(error)setError(error.message);
+  else{setNotice("Jurnal draft berhasil disimpan. Nomor jurnal: "+String(data));setShowForm(false);setDescription("");setDraftLines([blankLine(),blankLine()]);await load();}
+  setSaving(false);
+ }
  return <section className="data-module">
-  <div className="notice"><BookOpen size={18}/><div><b>Standar pencatatan: SAK Entitas Privat (SAK EP)</b><p>SAK EP ditetapkan sebagai dasar desain dan pencatatan akuntansi aplikasi. Pajak mengikuti ketentuan perpajakan Indonesia secara terpisah.</p></div></div>
-  <div className="data-toolbar"><div><b>{page==="Jurnal Umum"?"Buku jurnal":page==="Daftar Akun"?"Bagan akun (COA)":"Ringkasan laporan akuntansi"}</b><small>{page==="Jurnal Umum"?entries.length+" jurnal ditemukan":page==="Daftar Akun"?accounts.length+" akun terdaftar":posted.length+" jurnal terposting"}</small></div><div><button className="secondary" onClick={()=>void load()}>Muat ulang</button></div></div>
-  {error&&<div className="data-error">Gagal memuat data: {error}</div>}
+  <div className="notice"><BookOpen size={18}/><div><b>Standar pencatatan akuntansi</b><p>Dasar pelaporan dan kebijakan akuntansi harus mengikuti standar yang ditetapkan Perumda dan ketentuan regulator. Jurnal yang dibuat di sini masih berstatus DRAFT sampai alur persetujuan dan posting selesai.</p></div></div>
+  <div className="data-toolbar"><div><b>{page==="Jurnal Umum"?"Buku jurnal":page==="Daftar Akun"?"Bagan akun (COA)":"Ringkasan laporan akuntansi"}</b><small>{page==="Jurnal Umum"?entries.length+" jurnal ditemukan":page==="Daftar Akun"?accounts.length+" akun terdaftar":posted.length+" jurnal terposting"}</small></div><div className="toolbar-actions">{page==="Jurnal Umum"&&canManage&&<button onClick={()=>setShowForm(v=>!v)} disabled={loading||accounts.length===0||periods.every(p=>p.status!=="OPEN")}><Plus size={15}/> Buat jurnal</button>}<button className="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Muat ulang</button></div></div>
+  {error&&<div className="data-error">Gagal: {error}</div>}{notice&&<div className="hint">{notice}</div>}
+  {showForm&&page==="Jurnal Umum"&&canManage&&<form className="form-card" onSubmit={saveDraft}>
+   <h3>Jurnal umum baru</h3><div className="form-grid">
+    <label>Tanggal transaksi<input type="date" required value={transactionDate} onChange={e=>setTransactionDate(e.target.value)}/></label>
+    <label>Periode akuntansi<select required value={periodId} onChange={e=>setPeriodId(e.target.value)}><option value="">Pilih periode terbuka</option>{periods.filter(p=>p.status==="OPEN").map(p=><option key={p.id} value={p.id}>{month(p.period_month)} {p.period_year} ({p.starts_on} – {p.ends_on})</option>)}</select></label>
+    <label className="full">Uraian jurnal<input required minLength={5} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Contoh: Pencatatan transaksi berdasarkan dokumen sumber"/></label>
+   </div>
+   <div className="table-scroll"><table className="data-table"><thead><tr><th>Akun</th><th>Uraian baris</th><th>Debit (Rp)</th><th>Kredit (Rp)</th><th></th></tr></thead><tbody>{draftLines.map((l,i)=><tr key={i}><td><select required value={l.account_id} onChange={e=>updateLine(i,"account_id",e.target.value)}><option value="">Pilih akun</option>{accounts.filter(a=>a.is_active&&a.is_postable).map(a=><option key={a.id} value={a.id}>{a.account_code} — {a.account_name}</option>)}</select></td><td><input value={l.description} onChange={e=>updateLine(i,"description",e.target.value)} placeholder="Opsional"/></td><td><input type="number" min="0" step="0.01" value={l.debit} onChange={e=>updateLine(i,"debit",e.target.value)} placeholder="0"/></td><td><input type="number" min="0" step="0.01" value={l.credit} onChange={e=>updateLine(i,"credit",e.target.value)} placeholder="0"/></td><td><button type="button" className="secondary" onClick={()=>setDraftLines(old=>old.filter((_,n)=>n!==i))} disabled={draftLines.length<=2} aria-label="Hapus baris"><Trash2 size={14}/></button></td></tr>)}</tbody></table></div>
+   <div className="form-help">Total debit: <b>{money(draftDebit)}</b> · Total kredit: <b>{money(draftCredit)}</b> · {Math.abs(draftDebit-draftCredit)<0.005&&draftDebit>0?"Seimbang":"Belum seimbang"}</div>
+   <div className="toolbar-actions"><button type="button" className="secondary" onClick={()=>setDraftLines(old=>[...old,blankLine()])}><Plus size={14}/> Tambah baris</button><button type="button" className="secondary" onClick={()=>setShowForm(false)}>Batal</button><button type="submit" disabled={saving||!periodId||draftLines.length<2||draftDebit<=0||Math.abs(draftDebit-draftCredit)>=0.005}>{saving?"Menyimpan...":"Simpan sebagai draft"}</button></div>
+  </form>}
   {loading?<div className="table-empty">Memuat data akuntansi...</div>:<>
-   {page==="Daftar Akun"&&<><div className="form-help">Daftar akun dibaca langsung dari accounting.chart_of_accounts. Penambahan atau perubahan akun belum dibuka sampai struktur COA dan kebijakan otorisasi disahkan.</div>{accounts.length===0?<div className="table-empty">Belum ada akun dalam database. Tidak ada COA contoh yang dimasukkan.</div>:<div className="table-scroll"><table className="data-table"><thead><tr><th>Kode</th><th>Nama akun</th><th>Kelompok</th><th>Saldo normal</th><th>Dapat dibukukan</th><th>Status</th></tr></thead><tbody>{accounts.map(a=><tr key={a.id}><td>{a.account_code}</td><td>{a.account_name}</td><td>{a.account_type}</td><td>{a.normal_balance}</td><td>{a.is_postable?"Ya":"Tidak"}</td><td>{a.is_active?"Aktif":"Nonaktif"}</td></tr>)}</tbody></table></div>}</>}
-   {page==="Jurnal Umum"&&<>{periods.length>0&&<div className="form-help">Periode tersedia: {periods.map(p=>month(p.period_month)+" "+p.period_year+" ("+p.status+")").join(" · ")}</div>}{entries.length===0?<div className="table-empty">Belum ada jurnal. Jurnal akan tampil setelah alur pencatatan dan persetujuan diaktifkan.</div>:<div className="table-scroll"><table className="data-table"><thead><tr><th>Nomor jurnal</th><th>Tanggal</th><th>Uraian</th><th>Status</th></tr></thead><tbody>{entries.map(e=><tr key={e.id}><td>{e.journal_number}</td><td>{e.transaction_date}</td><td>{e.description}</td><td>{e.status}</td></tr>)}</tbody></table></div>}</>}
-   {page==="Laporan Keuangan"&&<><div className="stats"><div className="stat"><div>Total debit terposting</div><strong>{money(totals.debit)}</strong><small>Hanya jurnal berstatus POSTED</small></div><div className="stat"><div>Total kredit terposting</div><strong>{money(totals.credit)}</strong><small>Hanya jurnal berstatus POSTED</small></div><div className="stat"><div>Selisih debit-kredit</div><strong>{money(totals.debit-totals.credit)}</strong><small>{Math.abs(totals.debit-totals.credit)<0.005?"Seimbang":"Perlu pemeriksaan"}</small></div></div>{accounts.length===0?<div className="table-empty">Neraca saldo belum dapat disusun karena daftar akun masih kosong.</div>:<div className="table-scroll"><table className="data-table"><thead><tr><th>Kode akun</th><th>Nama akun</th><th>Kelompok</th><th>Total debit</th><th>Total kredit</th><th>Saldo bersih</th></tr></thead><tbody>{accounts.map(a=>{const b=balances.get(a.id)??{debit:0,credit:0};return <tr key={a.id}><td>{a.account_code}</td><td>{a.account_name}</td><td>{a.account_type}</td><td>{money(b.debit)}</td><td>{money(b.credit)}</td><td>{money(a.normal_balance==="DEBIT"?b.debit-b.credit:b.credit-b.debit)}</td></tr>})}</tbody><tfoot><tr><th colSpan={3}>Jumlah</th><th>{money(totals.debit)}</th><th>{money(totals.credit)}</th><th>{money(totals.debit-totals.credit)}</th></tr></tfoot></table></div>}<p className="form-help">Tampilan ini merupakan neraca saldo awal berbasis jurnal terposting, bukan laporan keuangan final. Laba rugi, posisi keuangan, arus kas, perubahan ekuitas, dan catatan perlu pemetaan akun serta validasi kebijakan akuntansi Perumda sebelum diterbitkan.</p></>}
+   {page==="Daftar Akun"&&<>{accounts.length===0?<div className="table-empty">Bagan akun masih kosong. Impor COA resmi Perumda sebelum transaksi dimulai.</div>:<div className="table-scroll"><table className="data-table"><thead><tr><th>Kode</th><th>Nama akun</th><th>Kelompok</th><th>Saldo normal</th><th>Dapat dibukukan</th><th>Status</th></tr></thead><tbody>{accounts.map(a=><tr key={a.id}><td>{a.account_code}</td><td>{a.account_name}</td><td>{a.account_type}</td><td>{a.normal_balance}</td><td>{a.is_postable?"Ya":"Tidak"}</td><td>{a.is_active?"Aktif":"Nonaktif"}</td></tr>)}</tbody></table></div>}</>}
+   {page==="Jurnal Umum"&&<>{periods.length>0&&<div className="form-help">Periode tersedia: {periods.map(p=>month(p.period_month)+" "+p.period_year+" ("+p.status+")").join(" · ")}</div>}{entries.length===0?<div className="table-empty">Belum ada jurnal. Buat jurnal setelah COA dan periode akuntansi tersedia.</div>:<div className="table-scroll"><table className="data-table"><thead><tr><th>Nomor jurnal</th><th>Tanggal</th><th>Uraian</th><th>Status</th></tr></thead><tbody>{entries.map(e=><tr key={e.id}><td>{e.journal_number}</td><td>{e.transaction_date}</td><td>{e.description}</td><td>{e.status}</td></tr>)}</tbody></table></div>}</>}
+   {page==="Laporan Keuangan"&&<><div className="stats"><div className="stat"><div>Total debit terposting</div><strong>{money(totals.debit)}</strong><small>Hanya jurnal berstatus POSTED</small></div><div className="stat"><div>Total kredit terposting</div><strong>{money(totals.credit)}</strong><small>Hanya jurnal berstatus POSTED</small></div><div className="stat"><div>Selisih debit-kredit</div><strong>{money(totals.debit-totals.credit)}</strong><small>{Math.abs(totals.debit-totals.credit)<0.005?"Seimbang":"Perlu pemeriksaan"}</small></div></div>{accounts.length===0?<div className="table-empty">Neraca saldo belum dapat disusun karena daftar akun masih kosong.</div>:<div className="table-scroll"><table className="data-table"><thead><tr><th>Kode akun</th><th>Nama akun</th><th>Kelompok</th><th>Total debit</th><th>Total kredit</th><th>Saldo bersih</th></tr></thead><tbody>{accounts.map(a=>{const b=balances.get(a.id)??{debit:0,credit:0};return <tr key={a.id}><td>{a.account_code}</td><td>{a.account_name}</td><td>{a.account_type}</td><td>{money(b.debit)}</td><td>{money(b.credit)}</td><td>{money(a.normal_balance==="DEBIT"?b.debit-b.credit:b.credit-b.debit)}</td></tr>})}</tbody><tfoot><tr><th colSpan={3}>Jumlah</th><th>{money(totals.debit)}</th><th>{money(totals.credit)}</th><th>{money(totals.debit-totals.credit)}</th></tr></tfoot></table></div>}<p className="form-help">Ini adalah ringkasan saldo dari jurnal terposting, bukan laporan keuangan final. Laporan laba rugi, posisi keuangan, arus kas, perubahan ekuitas, dan catatan membutuhkan pemetaan akun serta validasi kebijakan akuntansi Perumda.</p></>}
   </>}
-  {!canManage&&<p className="form-help">Mode baca. Hak tulis hanya diberikan kepada role KEUANGAN sesuai kebijakan database saat ini.</p>}
+  {!canManage&&<p className="form-help">Mode baca. Hak pembuatan jurnal hanya diberikan kepada role KEUANGAN.</p>}
  </section>;
 }
