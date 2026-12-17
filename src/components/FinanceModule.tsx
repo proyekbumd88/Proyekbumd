@@ -14,7 +14,9 @@ const blankLine=():Line=>({account_id:"",description:"",debit:"",credit:""});
 export default function FinanceModule({page,role}:{page:Page;role:string}){
  const [accounts,setAccounts]=useState<Account[]>([]),[periods,setPeriods]=useState<Period[]>([]),[entries,setEntries]=useState<Entry[]>([]),[lines,setLines]=useState<{journal_entry_id:string;account_id:string;debit:number|string;credit:number|string}[]>([]);
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const [showForm,setShowForm]=useState(false),[saving,setSaving]=useState(false);\n const [showAccountForm,setShowAccountForm]=useState(false),[accountCode,setAccountCode]=useState(""),[accountName,setAccountName]=useState(""),[accountType,setAccountType]=useState("ASSET"),[normalBalance,setNormalBalance]=useState("DEBIT"),[isPostable,setIsPostable]=useState(true);\n const [showPeriodForm,setShowPeriodForm]=useState(false),[periodYear,setPeriodYear]=useState(String(new Date().getFullYear())),[periodMonth,setPeriodMonth]=useState(String(new Date().getMonth()+1));
+ const [showForm,setShowForm]=useState(false),[saving,setSaving]=useState(false); 
+ const [showAccountForm,setShowAccountForm]=useState(false),[accountCode,setAccountCode]=useState(""),[accountName,setAccountName]=useState(""),[accountType,setAccountType]=useState("ASSET"),[normalBalance,setNormalBalance]=useState("DEBIT"),[isPostable,setIsPostable]=useState(true); 
+ const [showPeriodForm,setShowPeriodForm]=useState(false),[periodYear,setPeriodYear]=useState(String(new Date().getFullYear())),[periodMonth,setPeriodMonth]=useState(String(new Date().getMonth()+1));
  const [transactionDate,setTransactionDate]=useState(new Date().toISOString().slice(0,10));
  const [periodId,setPeriodId]=useState(""),[description,setDescription]=useState(""),[draftLines,setDraftLines]=useState<Line[]>([blankLine(),blankLine()]);
  const canManage=role==="KEUANGAN";
