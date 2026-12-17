@@ -1,5 +1,5 @@
 import {useEffect,useState} from "react";
-import {RefreshCw,Users,ShieldCheck,Eye,KeyRound,UserCog} from "lucide-react";
+import {RefreshCw,Users,ShieldCheck,Eye,KeyRound} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
 type Profile={user_id:string;full_name:string;employee_number:string|null;is_active:boolean;created_at:string;role_code:string|null;role_name:string|null};
