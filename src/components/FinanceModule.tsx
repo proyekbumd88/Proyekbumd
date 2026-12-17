@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useState} from "react";
+import type {FormEvent} from "react";
 import {BookOpen,Plus,Trash2,RefreshCw} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
@@ -38,7 +39,7 @@ export default function FinanceModule({page,role}:{page:Page;role:string}){
  const posted=entries.filter(e=>e.status==="POSTED");
  const draftDebit=draftLines.reduce((s,l)=>s+(Number(l.debit)||0),0),draftCredit=draftLines.reduce((s,l)=>s+(Number(l.credit)||0),0);
  function updateLine(i:number,key:keyof Line,value:string){setDraftLines(old=>old.map((l,n)=>n===i?{...l,[key]:value}:l));}
- async function saveDraft(e:React.FormEvent){
+ async function saveDraft(e:FormEvent){
   e.preventDefault();if(!supabase||!canManage)return;
   setSaving(true);setError("");setNotice("");
   const payload=draftLines.map(l=>({account_id:l.account_id,description:l.description,debit:Number(l.debit)||0,credit:Number(l.credit)||0}));
